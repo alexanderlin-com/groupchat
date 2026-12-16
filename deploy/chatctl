@@ -1,0 +1,26 @@
+#!/bin/sh
+# chatctl: call groupchat's local control routes (127.0.0.1 only). Run as root on the server.
+#
+#   chatctl status | pause | resume | reset | rebaseline | trigger [channel]
+#
+# The bearer token is read from the EnvironmentFile and handed to curl on stdin, so it never
+# appears in the process list or shell history. The env file is never sourced as shell.
+set -eu
+
+ENV_FILE=${GROUPCHAT_ENV:-/etc/groupchat/groupchat.env}
+secret=$(sed -n 's/^TRIGGER_SECRET=//p' "$ENV_FILE" | tail -n 1)
+port=$(sed -n 's/^CONTROL_PORT=//p' "$ENV_FILE" | tail -n 1)
+port=${port:-8787}
+[ -n "$secret" ] || { echo "chatctl: TRIGGER_SECRET not found in $ENV_FILE" >&2; exit 1; }
+
+cmd=${1:-status}
+case "$cmd" in
+  status) method=GET; path=/status ;;
+  pause|resume|reset|rebaseline) method=POST; path=/$cmd ;;
+  trigger) method=POST; path=/trigger${2:+?channel=$2} ;;
+  *) echo "usage: chatctl status|pause|resume|reset|rebaseline|trigger [channel]" >&2; exit 2 ;;
+esac
+
+printf 'header = "Authorization: Bearer %s"\n' "$secret" |
+  curl --silent --show-error --fail-with-body --config - -X "$method" "http://127.0.0.1:${port}${path}"
+echo

@@ -1,0 +1,45 @@
+# groupchat: self-hosted Director (docs/decisions/0003).
+# Install: see DEPLOY.md. Copy to /etc/systemd/system/groupchat.service.
+#
+# Secrets and config come from /etc/groupchat/groupchat.env (root:root, mode 0600), read by
+# systemd before it drops privileges; the service user cannot read that file itself.
+# A fresh install (no state file) starts PAUSED: resume with "!chat resume" or POST /resume.
+
+[Unit]
+Description=groupchat (AI characters in a Discord server)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=groupchat
+Group=groupchat
+WorkingDirectory=/opt/groupchat
+EnvironmentFile=/etc/groupchat/groupchat.env
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node --enable-source-maps /opt/groupchat/dist/groupchat.mjs
+
+# Crashes and stalls (exit 1) restart; configuration errors (exit 78) do not.
+Restart=on-failure
+RestartSec=10
+RestartPreventExitStatus=78
+# Graceful stop: SIGTERM finishes the current step, saves state, closes the Gateway.
+TimeoutStopSec=30
+
+# Content pack: cast, channels and owner profile. Read once at startup; restart after an edit.
+Environment=CONTENT_DIR=/opt/groupchat-content
+
+# State: /var/lib/groupchat (created by systemd, owned by the service user, mode 0700).
+StateDirectory=groupchat
+StateDirectoryMode=0700
+Environment=STATE_DIR=/var/lib/groupchat
+
+# Sandboxing
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/var/lib/groupchat
+
+[Install]
+WantedBy=multi-user.target
