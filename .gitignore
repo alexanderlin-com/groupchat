@@ -155,3 +155,13 @@ vite.config.ts.timestamp-*
 .nx/cache
 .nx/workspace-data
 .nx/migrate-runs
+
+# Local state (STATE_DIR inside the repo)
+.state/
+
+# Private Claude Code instructions and settings
+CLAUDE.local.md
+.claude/settings.local.json
+
+# Local notes
+docs/local/
